@@ -2,7 +2,7 @@
 
 Real-time pub/sub substrate for [Grav CMS](https://getgrav.org) 1.7 and 2.0.
 
-Sync started life as the server side of multi-user editing in admin-next: it stored [Yjs](https://yjs.dev) CRDT updates and presence state for any page, then squashed them back into the canonical Markdown file when collaborators left. It now generalizes that model into a pluggable pub/sub substrate that any Grav plugin can consume. Sync hosts three message types (CRDT, broadcast, awareness), routes them through a transport registry (built-in HTTP polling, optional Mercure SSE, optional Ably, plus anything a third-party plugin registers), and exposes a single facade at `$grav['sync']` so consumers never bind to a specific transport.
+Sync started life as the server side of multi-user editing in admin-next: it stored [Yjs](https://yjs.dev) CRDT updates and presence state for any page, then squashed them back into the canonical Markdown file when collaborators left. It now generalizes that model into a pluggable pub/sub substrate that any Grav plugin can consume. Sync hosts three message types (CRDT, broadcast, awareness), routes them through a transport registry (built-in HTTP polling, optional Sync Hub or Mercure SSE, optional Ably, plus anything a third-party plugin registers), and exposes a single facade at `$grav['sync']` so consumers never bind to a specific transport.
 
 The original CRDT path that editor-pro relies on is unchanged. All existing endpoints, events, and on-disk layouts remain compatible.
 
@@ -11,7 +11,7 @@ The original CRDT path that editor-pro relies on is unchanged. All existing endp
 - **CRDT storage.** Append-only log of opaque Yjs update bytes per page, with optional squashed snapshots. The PHP server does no CRDT decoding; merging happens in the browser.
 - **Broadcast channels.** Arbitrary JSON payloads with optional TTL ring-buffer replay for late joiners. Useful for plugin lifecycle events (comments-pro, notifications) where ordering is best-effort.
 - **Awareness channels.** Fully ephemeral presence/cursor/typing payloads. Never stored, never replayed.
-- **Transport registry.** Polling is always available; companion plugins (`sync-mercure`, `sync-ably`, custom) register additional transports with their own priorities.
+- **Transport registry.** Polling is always available; companion plugins (`sync-hub`, `sync-mercure`, `sync-ably`, custom) register additional transports with their own priorities.
 - **Self-contained HTTP layer.** When the api plugin is present, sync mounts its endpoints at `/api/v1/sync/*` and inherits api's full auth chain. When api is absent (e.g. Grav 1.7), sync provides its own legacy `/sync/*` dispatcher.
 - **Race-free init / squash to source.** Atomic empty-room seed, idle-driven squash back to the underlying `*.md` file, then log truncation.
 
@@ -185,6 +185,7 @@ Transports register themselves by listening to `onSyncRegisterTransports` and ca
 | Transport | Source | Notes |
 |-----------|--------|-------|
 | `polling` | Built-in (priority 0) | Always available. No external service. Endpoint at `/sync/channels/{id}/pull` (or `/api/v1/sync/channels/{id}/pull` when api is loaded). Owns broadcast persistence. |
+| `hub` | [grav-plugin-sync-hub](https://github.com/getgrav/grav-plugin-sync-hub) | Optional. Adds SSE push and presence through a small native hub that runs next to the site. First in the default transport order when it's installed. |
 | `mercure` | [grav-plugin-sync-mercure](https://github.com/getgrav/grav-plugin-sync-mercure) | Optional. Adds SSE push via a Mercure hub. |
 | `ably` | grav-plugin-sync-ably | Optional. Adds Ably cloud pub/sub. |
 | Custom | Your plugin | Implement `TransportInterface`, register on `onSyncRegisterTransports`. |
