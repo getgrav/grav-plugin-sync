@@ -1,3 +1,9 @@
+# v1.1.10
+## 12/02/2026
+
+1. [](#improved)
+    * Sync Hub (the `sync-hub` plugin) is now the first choice in the default transport order when it's installed, ahead of Ably, Mercure and polling
+
 # v1.1.9
 ## 11/16/2026
 
